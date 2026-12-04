@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rakesh Vaghela – Poster Generator</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef4ff;color:#172554;font-family:system-ui,"Noto Sans Gujarati","Nirmala UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 14px 40px}
+  .card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 8px 28px #102b5a18}
+  h1{margin:0 0 6px;font-size:25px;color:#25105d}
+  .sub{margin:0 0 18px;color:#475569;line-height:1.55}
+  label{display:block;font-weight:700;margin:14px 0 7px}
+  input[type=text]{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:17px}
+  input[type=file]{width:100%;padding:10px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc}
+  .hint{font-size:13px;color:#64748b;margin-top:6px}
+  .buttons{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+  button{border:0;border-radius:11px;padding:13px 17px;font:700 16px system-ui,sans-serif;cursor:pointer}
+  .primary{background:#25105d;color:white;flex:1}
+  .secondary{background:#facc15;color:#24105a}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .preview-title{font-weight:800;margin:22px 0 10px}
+  canvas{width:100%;height:auto;border-radius:10px;background:#e2e8f0;display:block}
+  .note{font-size:13px;color:#64748b;line-height:1.55;margin-top:12px}
+  .status{font-size:14px;color:#166534;min-height:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="card">
+    <h1>તમારું પોતાનું પોસ્ટર બનાવો</h1>
+    <p class="sub">તમારું નામ લખો અને ફોટો અપલોડ કરો. પોસ્ટર તમારા ફોનમાં જ તૈયાર થશે.</p>
+
+    <label for="personName">તમારું પૂરું નામ</label>
+    <input id="personName" type="text" maxlength="34" placeholder="અહીં તમારું નામ લખો" autocomplete="name">
+
+    <label for="personPhoto">તમારો ફોટો અપલોડ કરો</label>
+    <input id="personPhoto" type="file" accept="image/*">
+    <div class="hint">સામેથી લીધેલો સ્પષ્ટ ફોટો પસંદ કરો. ફોટો આ ગોળ ફ્રેમમાં સેટ થશે.</div>
+
+    <div class="buttons">
+      <button class="primary" id="generate">પોસ્ટર બનાવો</button>
+      <button class="secondary" id="download" disabled>ડાઉનલોડ કરો</button>
+      <button class="secondary" id="share" disabled>WhatsApp પર શેર કરો</button>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+
+    <div class="preview-title">પોસ્ટર પ્રિવ્યૂ</div>
+    <canvas id="poster" width="1254" height="1254"></canvas>
+    <p class="note">તમારો ફોટો અને નામ આ પેજ પર જ પ્રોસેસ થાય છે; કોઈ સર્વર પર અપલોડ થતા નથી. શેર કરતા પહેલાં નામ અને ફોટો ચકાસી લો.</p>
+  </section>
+</div>
+
+<script>
+const W=1254, H=1254;
+const canvas=document.getElementById('poster');
+const ctx=canvas.getContext('2d');
+const nameInput=document.getElementById('personName');
+const photoInput=document.getElementById('personPhoto');
+const generateBtn=document.getElementById('generate');
+const downloadBtn=document.getElementById('download');
+const shareBtn=document.getElementById('share');
+const statusEl=document.getElementById('status');
+const template=new Image();
+let photo=null, ready=false;
+
+template.src='poster-template.png';
+template.onload=()=>{ctx.drawImage(template,0,0,W,H);};
+
+function roundedRect(c,x,y,w,h,r){
+  c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r);
+  c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r);
+  c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+function fitText(text,maxWidth,startSize){
+  let size=startSize;
+  do { ctx.font=`700 ${size}px "Noto Sans Gujarati","Nirmala UI",system-ui,sans-serif`; size-=1; }
+  while(ctx.measureText(text).width>maxWidth && size>17);
+  return size;
+}
+function drawCoverPhoto(img){
+  const cx=1016, cy=770, r=143;
+  // Cover the sample portrait inside the existing gold frame.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.clip();
+  const scale=Math.max((r*2)/img.width,(r*2)/img.height);
+  const sw=img.width*scale, sh=img.height*scale;
+  ctx.drawImage(img,cx-sw/2,cy-sh/2,sw,sh);
+  ctx.restore();
+}
+function render(){
+  if(!template.complete || !template.naturalWidth) return;
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(template,0,0,W,H);
+  if(photo) drawCoverPhoto(photo);
+
+  // Rebuild the right-side participant nameplate, keeping the gold/purple style.
+  const x=832,y=884,w=367,h=78;
+  ctx.save();
+  roundedRect(ctx,x,y,w,h,38);
+  ctx.fillStyle='#43005f'; ctx.fill();
+  ctx.lineWidth=6; ctx.strokeStyle='#ffd21a'; ctx.stroke();
+  const name=(nameInput.value||'તમારું નામ અહીં આવશે').trim();
+  const size=fitText(name,w-36,31);
+  ctx.font=`700 ${size}px "Noto Sans Gujarati","Nirmala UI",system-ui,sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#fff'; ctx.fillText(name,x+w/2,y+h/2+1,w-34);
+  ctx.restore();
+}
+function loadPhoto(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>{const img=new Image(); img.onload=()=>resolve(img); img.onerror=reject; img.src=reader.result;};
+    reader.onerror=reject; reader.readAsDataURL(file);
+  });
+}
+generateBtn.addEventListener('click',async()=>{
+  const name=nameInput.value.trim();
+  if(!name){statusEl.textContent='કૃપા કરીને તમારું નામ લખો.';nameInput.focus();return;}
+  if(!photoInput.files[0]){statusEl.textContent='કૃપા કરીને તમારો ફોટો અપલોડ કરો.';return;}
+  try{
+    statusEl.textContent='પોસ્ટર તૈયાર થઈ રહ્યું છે...';
+    photo=await loadPhoto(photoInput.files[0]);
+    render(); ready=true; downloadBtn.disabled=false; shareBtn.disabled=false;
+    statusEl.textContent='તમારું પોસ્ટર તૈયાર છે.';
+  }catch(e){statusEl.textContent='ફોટો વાંચી શકાયો નથી. બીજો ફોટો પસંદ કરો.';}
+});
+nameInput.addEventListener('input',()=>{if(ready)render();});
+downloadBtn.addEventListener('click',()=>{
+  if(!ready)return;
+  const a=document.createElement('a'); a.download='rakeshvaghela-poster.png'; a.href=canvas.toDataURL('image/png'); a.click();
+});
+shareBtn.addEventListener('click',async()=>{
+  if(!ready)return;
+  canvas.toBlob(async blob=>{
+    const file=new File([blob],'rakeshvaghela-poster.png',{type:'image/png'});
+    try{
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:'મારું પોસ્ટર',text:'આ મારું પોસ્ટર છે.'});
+      }else{
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rakeshvaghela-poster.png';a.click();
+        window.open('https://wa.me/?text='+encodeURIComponent('મારું પોસ્ટર તૈયાર છે.'),'_blank');
+        statusEl.textContent='પોસ્ટર ડાઉનલોડ થયું છે. WhatsApp માં તેને જોડો.';
+      }
+    }catch(e){statusEl.textContent='શેરિંગ બંધ થયું. ડાઉનલોડ બટનથી પોસ્ટર સાચવી શકો છો.';}
+  },'image/png');
+});
+</script>
+</body>
+</html>
